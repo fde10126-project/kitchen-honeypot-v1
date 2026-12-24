@@ -1,0 +1,35 @@
+# 遊戲本體（Gunicorn）。安裝位置：/etc/systemd/system/kitchen.service
+[Unit]
+Description=Kitchen honeypot game (gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=kitchen
+Group=kitchen
+SupplementaryGroups=kitchenlog
+WorkingDirectory=/opt/kitchen_honeypot
+EnvironmentFile=/etc/kitchen/kitchen.env
+ExecStart=/opt/kitchen_honeypot/.venv/bin/gunicorn -c deploy/gunicorn.conf.py app:app
+Restart=always
+RestartSec=3
+# log 檔權限 640：只有 kitchen 和 kitchenlog 群組（拉 log 的帳號）讀得到
+UMask=0027
+
+# 縮小被打穿時的影響範圍：不能提權、整個系統唯讀、只有兩個資料夾可寫
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/kitchen /var/log/kitchen
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

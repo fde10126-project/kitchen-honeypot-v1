@@ -1,0 +1,23 @@
+# 安裝位置：/etc/fail2ban/jail.d/kitchen.local
+# 只封「灌爆」的 IP，不封攻擊或作弊：蜜罐要的是紀錄，攻擊照樣讓它進來被記錄。
+[DEFAULT]
+# 不封自己：本機、Google IAP（瀏覽器 SSH 的來源）。要加自己的 IP 請改 /etc/fail2ban/jail.d/kitchen-ignore.local
+ignoreip = 127.0.0.1/8 ::1 35.235.240.0/20
+
+[kitchen-flood]
+enabled  = true
+filter   = kitchen-flood
+port     = http,https
+# log 每天一個新檔（UTC 日期），fail2ban 只在啟動或 reload 時展開 *；kitchen-f2b-reload.timer 每天過 UTC 零點 reload
+logpath  = /var/log/kitchen/events-*.ndjson
+backend  = polling
+logtimezone = UTC
+# 10 分鐘內被速率限制擋 30 次以上：封 1 小時（正常玩家就算偶爾超過也不會到 30 次）
+findtime = 10m
+maxretry = 30
+bantime  = 1h
+
+[sshd]
+# Ubuntu 預設就有；SSH 只允許金鑰登入，這裡再擋暴力猜測（讀 systemd journal，不依賴 /var/log/auth.log）
+enabled  = true
+backend  = systemd

@@ -1,0 +1,7 @@
+# 安裝位置：/etc/systemd/system/kitchen-cleanup.service（由 kitchen-cleanup.timer 觸發）
+[Unit]
+Description=Delete old kitchen honeypot logs
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kitchen_honeypot/deploy/cleanup-logs.sh

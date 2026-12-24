@@ -1,0 +1,24 @@
+# Caddy 設定。安裝位置：/etc/caddy/Caddyfile；改完執行 sudo systemctl reload caddy
+#
+# 預設：沒有網域，直接用主機 IP、走 HTTP。建議防火牆只放行自己信任的 IP。
+:80 {
+	request_body {
+		max_size 1MB        # 程式自己限制 16 KB；這裡先擋掉更大的，避免佔用記憶體
+	}
+	reverse_proxy 127.0.0.1:8000
+	# 不另外寫 access log：每個請求程式都會寫 JSON log
+}
+
+# 有網域之後：把上面整段換成下面這段，網域改成自己的，Caddy 會自動申請 HTTPS 憑證。
+# 共用密碼的雜湊用 `caddy hash-password` 產生；測試結束、要完全公開時再把 basic_auth 那段刪掉。
+# 記得同時在 /etc/kitchen/kitchen.env 設 COOKIE_SECURE=1，防火牆開放 80、443 給所有人。
+#
+# game.example.com {
+# 	request_body {
+# 		max_size 1MB
+# 	}
+# 	basic_auth {
+# 		tester <caddy hash-password 產生的雜湊>
+# 	}
+# 	reverse_proxy 127.0.0.1:8000
+# }

@@ -1,0 +1,114 @@
+{
+  "description": "廚房蜜罐：每個訪客（環境＋來源 IP）一筆統計。規則說明見 elk/README.md「訪客分類」",
+  "source": {
+    "index": [
+      "honeypot-*"
+    ],
+    "query": {
+      "exists": {
+        "field": "source.ip"
+      }
+    }
+  },
+  "dest": {
+    "index": "kitchen-visitors",
+    "pipeline": "kitchen-visitor-label"
+  },
+  "frequency": "1m",
+  "sync": {
+    "time": {
+      "field": "event.ingested",
+      "delay": "30s"
+    }
+  },
+  "pivot": {
+    "group_by": {
+      "env": {
+        "terms": {
+          "field": "labels.env"
+        }
+      },
+      "ip": {
+        "terms": {
+          "field": "source.ip"
+        }
+      }
+    },
+    "aggregations": {
+      "requests": {
+        "value_count": {
+          "field": "event.id"
+        }
+      },
+      "first_seen": {
+        "min": {
+          "field": "@timestamp"
+        }
+      },
+      "last_seen": {
+        "max": {
+          "field": "@timestamp"
+        }
+      },
+      "games": {
+        "sum": {
+          "script": {
+            "lang": "painless",
+            "source": "if (!doc.containsKey('url.path')) { return 0; } return (doc['url.path'].size() > 0 && doc['url.path'].value == '/api/game/start') ? 1 : 0;"
+          }
+        }
+      },
+      "orders": {
+        "sum": {
+          "script": {
+            "lang": "painless",
+            "source": "if (!doc.containsKey('http.response.status_code') || !doc.containsKey('url.path')) { return 0; } return (doc['url.path'].size() > 0 && doc['url.path'].value == '/api/order/submit' && doc['http.response.status_code'].size() > 0 && doc['http.response.status_code'].value == 200) ? 1 : 0;"
+          }
+        }
+      },
+      "cheat": {
+        "sum": {
+          "script": {
+            "lang": "painless",
+            "source": "if (!doc.containsKey('honeypot.category')) { return 0; } return (doc['honeypot.category'].size() > 0 && doc['honeypot.category'].value == 'cheat') ? 1 : 0;"
+          }
+        }
+      },
+      "attack": {
+        "sum": {
+          "script": {
+            "lang": "painless",
+            "source": "if (!doc.containsKey('honeypot.category')) { return 0; } return (doc['honeypot.category'].size() > 0 && doc['honeypot.category'].value == 'attack') ? 1 : 0;"
+          }
+        }
+      },
+      "scan": {
+        "sum": {
+          "script": {
+            "lang": "painless",
+            "source": "if (!doc.containsKey('honeypot.category')) { return 0; } return (doc['honeypot.category'].size() > 0 && doc['honeypot.category'].value == 'scan') ? 1 : 0;"
+          }
+        }
+      },
+      "logins": {
+        "sum": {
+          "script": {
+            "lang": "painless",
+            "source": "if (!doc.containsKey('honeypot.rules')) { return 0; } return (doc['honeypot.rules'].contains('login_attempt')) ? 1 : 0;"
+          }
+        }
+      },
+      "client_rank": {
+        "max": {
+          "script": {
+            "lang": "painless",
+            "source": "if (!doc.containsKey('honeypot.client_type')) { return 0; } if (doc['honeypot.client_type'].size() == 0) { return 0; } String t = doc['honeypot.client_type'].value; if (t == 'scanner') { return 4; } if (t == 'script' || t == 'unknown') { return 3; } if (t == 'crawler') { return 2; } if (t == 'browser') { return 1; } return 0;"
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "max_page_search_size": 500
+  }
+}

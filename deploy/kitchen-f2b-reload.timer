@@ -1,0 +1,10 @@
+# 安裝位置：/etc/systemd/system/kitchen-f2b-reload.timer
+[Unit]
+Description=Daily fail2ban reload after the kitchen log rotates (UTC midnight)
+
+[Timer]
+OnCalendar=*-*-* 00:00:30 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

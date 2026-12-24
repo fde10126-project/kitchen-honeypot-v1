@@ -1,0 +1,10 @@
+# 安裝位置：/etc/systemd/system/kitchen-cleanup.timer
+[Unit]
+Description=Daily cleanup of kitchen honeypot logs
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,25 @@
+{
+  "description": "廚房蜜罐：依訪客統計貼標籤（規則要跟 elk/tools/visitors.py 的 classify_visitor 一致）",
+  "processors": [
+    {
+      "script": {
+        "lang": "painless",
+        "source": "double attack = ctx.attack == null ? 0 : ctx.attack;\ndouble cheat = ctx.cheat == null ? 0 : ctx.cheat;\ndouble scan = ctx.scan == null ? 0 : ctx.scan;\ndouble games = ctx.games == null ? 0 : ctx.games;\ndouble rank = ctx.client_rank == null ? 0 : ctx.client_rank;\nString code;\nif (attack > 0) { code = 'attacker'; }\nelse if (cheat > 0) { code = 'cheater'; }\nelse if (scan > 0) { code = 'prober'; }\nelse if (rank >= 3) { code = 'bot'; }\nelse if (rank == 2) { code = 'crawler'; }\nelse if (games > 0) { code = 'player'; }\nelse { code = 'visitor'; }\nMap zh = ['attacker': '攻擊者', 'cheater': '作弊玩家', 'prober': '掃描探測者', 'bot': '自動化程式',\n          'crawler': '搜尋引擎爬蟲', 'player': '正常玩家', 'visitor': '一般瀏覽'];\nMap tz = ['scanner': '攻擊工具', 'script': '程式腳本', 'unknown': '不明', 'crawler': '爬蟲', 'browser': '瀏覽器'];\nString client = rank >= 4 ? 'scanner' : rank >= 3 ? 'script' : rank >= 2 ? 'crawler' : rank >= 1 ? 'browser' : 'unknown';\nctx.visitor = ['label': code, 'label_zh': zh.get(code), 'client': client];"
+      }
+    },
+    {
+      "geoip": {
+        "field": "ip",
+        "target_field": "geo",
+        "ignore_missing": true,
+        "ignore_failure": true,
+        "properties": [
+          "country_name",
+          "country_iso_code",
+          "city_name",
+          "location"
+        ]
+      }
+    }
+  ]
+}

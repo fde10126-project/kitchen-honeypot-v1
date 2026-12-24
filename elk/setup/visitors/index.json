@@ -1,0 +1,86 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0
+  },
+  "mappings": {
+    "dynamic_templates": [
+      {
+        "strings": {
+          "match_mapping_type": "string",
+          "mapping": {
+            "type": "keyword",
+            "ignore_above": 1024
+          }
+        }
+      }
+    ],
+    "properties": {
+      "env": {
+        "type": "keyword"
+      },
+      "ip": {
+        "type": "ip"
+      },
+      "requests": {
+        "type": "long"
+      },
+      "games": {
+        "type": "long"
+      },
+      "orders": {
+        "type": "long"
+      },
+      "cheat": {
+        "type": "long"
+      },
+      "attack": {
+        "type": "long"
+      },
+      "scan": {
+        "type": "long"
+      },
+      "logins": {
+        "type": "long"
+      },
+      "client_rank": {
+        "type": "integer"
+      },
+      "first_seen": {
+        "type": "date"
+      },
+      "last_seen": {
+        "type": "date"
+      },
+      "visitor": {
+        "properties": {
+          "label": {
+            "type": "keyword"
+          },
+          "label_zh": {
+            "type": "keyword"
+          },
+          "client": {
+            "type": "keyword"
+          }
+        }
+      },
+      "geo": {
+        "properties": {
+          "country_name": {
+            "type": "keyword"
+          },
+          "country_iso_code": {
+            "type": "keyword"
+          },
+          "city_name": {
+            "type": "keyword"
+          },
+          "location": {
+            "type": "geo_point"
+          }
+        }
+      }
+    }
+  }
+}

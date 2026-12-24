@@ -1,0 +1,7 @@
+# 安裝位置：/etc/systemd/system/kitchen-f2b-reload.service
+[Unit]
+Description=Reload fail2ban so it picks up the new daily kitchen log file
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/fail2ban-client reload kitchen-flood

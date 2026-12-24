@@ -1,0 +1,94 @@
+# 廚房蜜罐的 ELK。在虛擬機的 elk/ 資料夾裡執行：docker compose up -d
+# 版本、密碼、記憶體都在 .env（從 .env.example 複製）。
+# 連接埠綁在虛擬機的所有介面，外面只能透過 VirtualBox NAT 轉送（主機 IP 設 127.0.0.1）連進來。
+name: kitchen-elk
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+    environment:
+      - discovery.type=single-node
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - xpack.security.enabled=true            # 跟教程一樣開帳密驗證
+      - xpack.security.http.ssl.enabled=false  # 只在本機用，先不開 HTTPS
+      - xpack.security.transport.ssl.enabled=false
+      - xpack.license.self_generated.type=basic
+      - ES_JAVA_OPTS=-Xms${ES_HEAP} -Xmx${ES_HEAP}
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u \"elastic:$$ELASTIC_PASSWORD\" 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+    restart: unless-stopped
+
+  # 一次性：設定 kibana_system 密碼、建立索引範本（欄位型別）
+  setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - KIBANA_PASSWORD=${KIBANA_PASSWORD}
+    volumes:
+      - ./setup:/setup:ro
+    command: ["bash", "/setup/setup.sh"]
+    restart: "no"
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${STACK_VERSION}
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD=${KIBANA_PASSWORD}
+      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY}
+    volumes:
+      - kibanadata:/usr/share/kibana/data
+    ports:
+      - "5601:5601"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -I http://localhost:5601 | grep -q 'HTTP/1.1 302 Found'"]   # Elastic 官方範例的檢查方式
+      interval: 10s
+      timeout: 10s
+      retries: 60
+    restart: unless-stopped
+
+  # 一次性：建立「廚房蜜罐」資料檢視；kibana/dashboard.ndjson 存在時一併匯入儀表板
+  kibana-init:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+    depends_on:
+      kibana: { condition: service_healthy }
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+    volumes:
+      - ./setup:/setup:ro
+      - ./kibana:/kibana:ro
+    command: ["bash", "/setup/kibana-init.sh"]
+    restart: "no"
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:${STACK_VERSION}
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - XPACK_MONITORING_ENABLED=false
+      - CONFIG_RELOAD_AUTOMATIC=true
+      - LS_JAVA_OPTS=-Xms${LS_HEAP} -Xmx${LS_HEAP}
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - ./input:/input:ro                        # 把遊戲的 log 檔複製到 elk/input/
+      - lsdata:/usr/share/logstash/data          # 記住每個檔讀到哪裡
+    restart: unless-stopped
+
+volumes:
+  esdata:
+  kibanadata:
+  lsdata:

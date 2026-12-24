@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n>廚房小遊戲</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script type="application/json" id="game-config">{{ game_config | tojson }}</script>
+<script src="{{ url_for('static', filename='i18n.js') }}" defer></script>
+<script src="{{ url_for('static', filename='game.js') }}" defer></script>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <span><span data-i18n>時間</span> <b id="time">00:00</b></span>
+    <span><span data-i18n>金幣</span> <b id="score">0</b></span>
+    <span id="level"></span>
+    <span id="rush" class="rush" hidden data-i18n>大批顧客來了！金幣 ×1.5</span>
+    <span id="streak" class="streak" hidden></span>
+    <span class="hud-right">
+      <button type="button" class="small lang-toggle">English</button>
+      <button id="hint-toggle" type="button" class="small" data-i18n>提示：開</button>
+      <span class="keys" data-i18n>WASD 移動 · 空白鍵拿取／放下 · 也可直接點地點</span>
+      <button id="quit" type="button" class="quit" title="結束這一局，回到選單" aria-label="關閉遊戲" data-i18n-title="結束這一局，回到選單" hidden>✕</button>
+    </span>
+  </header>
+
+  <section class="orders">
+    <div id="order-list" class="order-list"></div>
+    <div id="more" class="more" hidden></div>
+  </section>
+
+  <div id="hint-bubble" class="hint-bubble" hidden></div>
+
+  <section class="stage" id="stage">
+    <canvas id="kitchen" width="1200" height="600" aria-label="廚房" data-i18n-label="廚房"></canvas>
+    <div id="carry" class="carry" hidden></div>
+
+    <div id="panel" class="panel-overlay" hidden>
+      <div class="board-top">
+        <div class="box holding">
+          <h3><span data-i18n>保溫區</span> <small data-i18n>每種熟食 2 格</small></h3>
+          <div id="holding" class="holding-grid"></div>
+        </div>
+        <div class="box">
+          <h3 data-i18n>配料</h3>
+          <div class="bins" id="bins-topping"></div>
+        </div>
+        <div class="box">
+          <h3 data-i18n>紅醬｜黃醬</h3>
+          <div class="bins" id="bins-sauce"></div>
+        </div>
+        <div class="box">
+          <h3 data-i18n>醬料區</h3>
+          <div class="bins" id="bins-special"></div>
+        </div>
+      </div>
+      <div class="board-bottom">
+        <div id="tray" class="box tray"></div>
+        <div id="spots" class="spots"></div>
+        <div class="box buns">
+          <h3 data-i18n>麵包架</h3>
+          <div class="bins" id="bins-bun"></div>
+          <small data-i18n>麵包下面墊包裝紙</small>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span data-i18n>順序（右到左）：拿麵包 → 打醬 → 加配料 → 放熟食（做在麵包頭上）→ 蓋上麵包底包裝 → 放上出餐盤；薯條、雞塊、派點保溫區拿到組裝位置再裝袋放上出餐盤；一張單湊齊自動送到櫃台。三層巨堡：特調醬、生菜、牛肉按第一下放右邊、第二下放左邊</span>
+        <button id="panel-close" type="button" data-i18n>離開調理台（Esc）</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <div id="start-screen" class="overlay">
+    <div class="dialog">
+      <button type="button" class="small lang-toggle lang-corner">English</button>
+      <h1 data-i18n>廚房小遊戲</h1>
+      <p data-i18n>速食店廚房開張！煎肉、炸薯條、在調理台組裝漢堡，趕在客人等不及之前送到櫃台。</p>
+      <div class="level-buttons">
+        <button data-level="0" type="button" class="primary big"><span data-i18n>新手教學</span><small data-i18n>第一次玩選這個 · 每單 2 分鐘</small></button>
+        <button data-level="1" type="button" class="big"><span data-i18n>第1關</span><small data-i18n>牛堡、起司堡、脆雞堡、薯條</small></button>
+        <button data-level="2" type="button" class="big"><span data-i18n>第2關</span><small data-i18n>加魚排堡、派</small></button>
+        <button data-level="3" type="button" class="big"><span data-i18n>第3關</span><small data-i18n>全菜單 · 開始有套餐和排隊</small></button>
+      </div>
+      <hr>
+      <div class="level-buttons">
+        <button data-level="4" type="button" class="big"><span data-i18n>普通關卡</span><small data-i18n>正常經營模式 · 套餐 · 結算 ×1.2</small></button>
+        <button data-level="5" type="button" class="big"><span data-i18n>困難關卡</span><small data-i18n>尖峰繁忙模式 · 一單最多 5 樣 · 結算 ×1.5</small></button>
+      </div>
+      <ul class="howto">
+        <li data-i18n>WASD 或方向鍵移動，空白鍵拿取／放下／操作；也可以直接用滑鼠點要去的地方。</li>
+        <li data-i18n>煎台：拿生牛肉下鍋 → 煎好撒碎洋蔥 → 拿到調理台的保溫區。</li>
+        <li data-i18n>炸爐：從冷凍庫拿炸物，放進對應的區，放錯會品質不合格。</li>
+        <li data-i18n>調理台：打開後從右到左做，做好放上出餐盤；一張單湊齊了自動送到櫃台。</li>
+        <li data-i18n>普通、困難關卡：連續做對 3 單起每單有額外獎勵，失誤會扣回來。</li>
+      </ul>
+      <h3><span data-i18n>排行榜</span>
+        <select id="board-level" aria-label="選擇關卡" data-i18n-label="選擇關卡">
+          <option value="1" data-i18n>第1關</option><option value="2" data-i18n>第2關</option><option value="3" data-i18n>第3關</option>
+          <option value="4" data-i18n>普通關卡</option><option value="5" data-i18n>困難關卡</option>
+        </select>
+      </h3>
+      <ol id="board-start" class="board"></ol>
+      <details class="feedback">
+        <summary data-i18n>意見回饋／留言</summary>
+        <form class="feedback-form" data-place="start">
+          <textarea name="message" maxlength="500" rows="3" placeholder="玩起來的感覺、哪裡太難、遇到的問題……都歡迎留言" data-i18n-placeholder="玩起來的感覺、哪裡太難、遇到的問題……都歡迎留言" required></textarea>
+          <div class="feedback-row">
+            <input name="name" maxlength="20" placeholder="暱稱（可不填）" data-i18n-placeholder="暱稱（可不填）" autocomplete="off">
+            <button type="submit" class="primary small" data-i18n>送出留言</button>
+          </div>
+          <p class="feedback-status" aria-live="polite"></p>
+          <small class="muted" data-i18n>留言只有開發者看得到。請勿留下個人資料或密碼。</small>
+        </form>
+      </details>
+    </div>
+  </div>
+
+  <div id="end-screen" class="overlay" hidden>
+    <div class="dialog">
+      <h1 id="end-title">打烊了！</h1>
+      <p><span data-i18n>本局金幣</span> <b id="final-score">0</b> · <span data-i18n>完成</span> <b id="final-served">0</b> <span data-i18n>單</span></p>
+      <p id="final-extra" class="muted"></p>
+      <form id="rank-form">
+        <label for="shop-name" data-i18n>店名</label>
+        <input id="shop-name" maxlength="30" placeholder="無名小店" data-i18n-placeholder="無名小店" autocomplete="off">
+        <button type="submit" class="primary" data-i18n>上榜</button>
+      </form>
+      <p id="rank-result"></p>
+      <h3 id="board-end-title">排行榜</h3>
+      <ol id="board-end" class="board"></ol>
+      <div class="level-buttons">
+        <button id="again" type="button" class="primary" data-i18n>再玩這一關</button>
+        <button id="to-menu" type="button" data-i18n>回選單</button>
+      </div>
+      <details class="feedback" open>
+        <summary data-i18n>意見回饋／留言</summary>
+        <form class="feedback-form" data-place="end">
+          <textarea name="message" maxlength="500" rows="3" placeholder="玩起來的感覺、哪裡太難、遇到的問題……都歡迎留言" data-i18n-placeholder="玩起來的感覺、哪裡太難、遇到的問題……都歡迎留言" required></textarea>
+          <div class="feedback-row">
+            <input name="name" maxlength="20" placeholder="暱稱（可不填）" data-i18n-placeholder="暱稱（可不填）" autocomplete="off">
+            <button type="submit" class="primary small" data-i18n>送出留言</button>
+          </div>
+          <p class="feedback-status" aria-live="polite"></p>
+          <small class="muted" data-i18n>留言只有開發者看得到。請勿留下個人資料或密碼。</small>
+        </form>
+      </details>
+    </div>
+  </div>
+
+  <div id="quit-screen" class="overlay" hidden>
+    <div class="dialog narrow">
+      <h2 data-i18n>要結束這一局嗎？</h2>
+      <p data-i18n>這一局的分數不會列入排行榜。</p>
+      <div class="level-buttons">
+        <button id="quit-yes" type="button" class="primary" data-i18n>結束，回選單</button>
+        <button id="quit-no" type="button" data-i18n>繼續玩</button>
+      </div>
+    </div>
+  </div>
+</div>
+<footer class="notice">
+  <span data-i18n>測試環境，操作會被記錄，請勿輸入真實密碼。</span> · <a href="/staff/login" data-i18n>員工專區</a>
+</footer>
+</body>
+</html>
